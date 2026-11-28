@@ -193,6 +193,54 @@ const api = require('../api/index.js');
     const er = await A('driverSave', { id: (await A('driverSave', { name: 'Edit Rider', phone: '9804040404' })).id, name: 'Edit Rider 2', phone: '9804040404' }); assert(er.ok && !er.pin); ok('admin edits rider name, PIN unchanged');
   }
 
+  // shop offline sales, voids, online stock deduction, sales report
+  {
+    const sa = await A('storeSave', { name: 'Counter Store', owner: 'Co', phone: '9890000001', area: 'Shahpura', address: 'Shop 3' });
+    const T = (action, p) => call(Object.assign({ type: 'store', phone: '9890000001', pin: sa.pin, action }, p || {}));
+    await T('item_save', { item: { id: 'g-atta', name: 'Atta', variant: '5 kg', price: 240, stock: 10 } });
+    await T('item_save', { item: { id: 'g-oil', name: 'Oil', variant: '1 L', price: 150, stock: 2 } });
+    const stock = async id => (await T('items')).items.find(x => x.id === id).stock;
+    assert.strictEqual((await T('sale', { lines: [] })).error, 'invalid sale'); ok('empty sale rejected');
+    assert.strictEqual((await T('sale', { lines: [{ id: 'g-atta', qty: 0 }] })).error, 'invalid sale'); ok('zero quantity rejected');
+    assert.strictEqual((await T('sale', { lines: [{ id: 'nope', qty: 1 }] })).error, 'unknown item'); ok('unknown item rejected');
+    const s1 = await T('sale', { lines: [{ id: 'g-atta', qty: 3 }, { id: 'g-oil', qty: 1 }], payment: 'UPI', customer: 'Walk-in' }); assert(s1.ok && s1.total === 870); ok('offline sale recorded with total');
+    assert.strictEqual(await stock('g-atta'), 7); assert.strictEqual(await stock('g-oil'), 1); ok('offline sale reduces stock');
+    const bad = await T('sale', { lines: [{ id: 'g-atta', qty: 2 }, { id: 'g-oil', qty: 5 }] }); assert(bad.error === 'not enough stock' && bad.item === 'Oil'); ok('oversell blocked');
+    assert.strictEqual(await stock('g-atta'), 7); ok('failed sale leaves stock untouched');
+    const s2 = await T('sale', { lines: [{ id: 'g-atta', qty: 1, price: 200 }] }); assert(s2.ok && s2.total === 200); ok('price can be overridden at the counter (discount)');
+    assert.strictEqual((await T('sale', { lines: [{ id: 'g-atta', qty: 1, price: -5 }] })).error, 'invalid sale'); assert.strictEqual(await stock('g-atta'), 6); ok('negative price rejected, stock safe');
+    // online order -> ready deducts stock
+    await call({ type: 'order', id: 'VLSTK1', customer: { name: 'A', phone: '9876543210', area: 'Indus Town', address: 'B' }, lines: [{ text: '2 x Atta', id: 'g-atta', qty: 2 }], total: 480 });
+    await A('assign', { id: 'VLSTK1', store: sa.id });
+    assert((await T('ready', { id: 'VLSTK1' })).ok); assert.strictEqual(await stock('g-atta'), 4); ok('packing an online order takes items out of stock');
+    assert.strictEqual((await T('ready', { id: 'VLSTK1' })).ok, false); assert.strictEqual(await stock('g-atta'), 4); ok('stock not deducted twice');
+    await A('status', { id: 'VLSTK1', status: 'Delivered' });
+    const rep = await T('sales', { range: 'today' });
+    assert(rep.ok && rep.summary.offline.count === 2 && rep.summary.offline.total === 1070 && rep.summary.online.count === 1 && rep.summary.online.total === 480 && rep.summary.total === 1550); ok('report combines online and offline sales');
+    assert(rep.sales.some(x => x.channel === 'online' && x.id === 'VLSTK1') && rep.sales.some(x => x.channel === 'offline')); ok('report lists both channels');
+    assert((await T('sale_void', { id: s1.id })).ok); assert.strictEqual(await stock('g-atta'), 7); assert.strictEqual(await stock('g-oil'), 2); ok('voiding a sale restores stock');
+    assert.strictEqual((await T('sale_void', { id: s1.id })).error, 'not found'); assert.strictEqual(await stock('g-atta'), 7); ok('cannot void twice');
+    const rep2 = await T('sales', { range: 'week' }); assert.strictEqual(rep2.summary.offline.count, 1); assert.strictEqual(rep2.summary.offline.total, 200); ok('voided sales leave the totals');
+    const other = await call({ type: 'store', phone: '9855555555', pin: '135790', action: 'sales' }); assert(other.ok && other.summary.offline.count === 0); ok('shops see only their own sales');
+  }
+
+  // barcodes
+  {
+    const sa = await A('storeSave', { name: 'Barcode Store', owner: 'Ba', phone: '9890000002', area: 'Shahpura', address: 'Shop 4' });
+    const T = (action, p) => call(Object.assign({ type: 'store', phone: '9890000002', pin: sa.pin, action }, p || {}));
+    const chk = b => { let t = 0; for (let i = 0; i < 12; i++) t += Number(b[i]) * (i % 2 ? 3 : 1); return String((10 - t % 10) % 10) === b[12]; };
+    const a1 = await T('item_save', { item: { id: 'x1', name: 'Biscuits', variant: '100 g', price: 10, stock: 5 } });
+    assert(/^2\d{12}$/.test(a1.barcode) && chk(a1.barcode)); ok('new product gets a valid EAN-13 barcode');
+    const a2 = await T('item_save', { item: { id: 'x2', name: 'Soap', price: 30, stock: 5 } }); assert(a2.barcode !== a1.barcode); ok('barcodes are unique');
+    await T('item_save', { item: { id: 'x1', name: 'Biscuits', variant: '100 g', price: 12, stock: 4 } });
+    assert.strictEqual((await T('items')).items.find(i => i.id === 'x1').barcode, a1.barcode); ok('barcode kept when other details are edited');
+    assert((await T('item_save', { item: { id: 'x1', name: 'Biscuits', variant: '100 g', price: 12, stock: 4, barcode: '8901063010116' } })).ok); ok('shop can attach the manufacturer barcode');
+    assert.strictEqual((await T('item_save', { item: { id: 'x2', name: 'Soap', price: 30, stock: 5, barcode: '8901063010116' } })).error, 'barcode already used'); ok('same barcode on two products rejected');
+    assert.strictEqual((await T('item_save', { item: { id: 'x2', name: 'Soap', price: 30, stock: 5, barcode: 'a b!' } })).error, 'invalid barcode'); ok('bad barcode characters rejected');
+    const g = await T('item_save', { item: { id: 'x1', name: 'Biscuits', variant: '100 g', price: 12, stock: 4, barcode: '', generate: true } }); assert(g.ok && chk(g.barcode) && g.barcode !== '8901063010116'); ok('barcode can be regenerated on request');
+    const sc = await T('sale', { lines: [{ id: 'x1', qty: 1 }] }); assert(sc.ok); ok('sale still works with barcodes');
+  }
+
   // no admin key configured
   delete process.env.ADMIN_KEY;
   assert.strictEqual((await call({ type: 'admin', key: '', action: 'list' }, '3.3.3.3')).error, 'auth'); ok('no ADMIN_KEY set -> admin disabled');

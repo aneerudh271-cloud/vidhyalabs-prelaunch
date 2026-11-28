@@ -43,6 +43,15 @@ main{padding:16px 0 60px}
 .add h3{margin:0 0 .6rem;font-size:1rem}
 .btns{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
 .btns .btn{padding:.5em 1.1em}
+.tabs{overflow-x:auto}.tabs button{white-space:nowrap;flex:1 0 auto;padding:.6em .9em}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:.6rem 0}
+.stat{background:var(--bg);border-radius:12px;padding:8px 10px}.stat b{display:block;font-size:1.1rem}.stat span{font-size:.75rem;color:var(--muted)}
+.cl{display:flex;gap:8px;align-items:center;justify-content:space-between;padding:6px 0;border-bottom:1px solid var(--line)}
+.cl .q{display:flex;gap:6px;align-items:center}.cl .q button{width:32px;height:32px;border-radius:50%;border:1.5px solid var(--line);background:#fff;font-weight:800;cursor:pointer}
+.tot{font-size:1.3rem;font-weight:800;margin:.6rem 0}
+.ok{color:var(--green-d);font-weight:700}
+#printarea{display:none}
+@media print{body>*{display:none!important}body>#printarea{display:block!important}#printarea .lb{display:inline-block;width:62mm;padding:2mm;border:.3mm dashed #999;margin:1mm;text-align:center;font:9pt sans-serif;page-break-inside:avoid;vertical-align:top}#printarea .lb svg{width:100%;height:auto}}
 .lnk{background:none;border:0;color:#b3261e;font:inherit;font-weight:700;cursor:pointer}
 </style>
 </head>
@@ -61,16 +70,18 @@ main{padding:16px 0 60px}
   </div>
   <div id="app" class="hidden">
     <div id="banner"></div>
-    <div class="tabs"><button data-f="todo" class="on">To pack <span id="n-todo"></span></button><button data-f="done">Handed over <span id="n-done"></span></button><button data-f="prod">My products <span id="n-prod"></span></button><button data-f="prof">Profile</button></div>
+    <div class="tabs"><button data-f="todo" class="on">To pack <span id="n-todo"></span></button><button data-f="done">Handed over <span id="n-done"></span></button><button data-f="prod">My products <span id="n-prod"></span></button><button data-f="sales">Sales</button><button data-f="prof">Profile</button></div>
     <div id="list"></div>
   </div>
 </main>
+<div id="printarea"></div>
 <script src="data.js"></script>
+<script src="barcode.js"></script>
 <script>
 (function () {
   'use strict';
   var C = VL.config, $ = function (i) { return document.getElementById(i); };
-  var st = { phone: '', pin: '', f: 'todo', orders: [], items: [], status: '', busy: false }, timer = null;
+  var st = { phone: '', pin: '', f: 'todo', orders: [], items: [], status: '', busy: false, cart: {}, range: 'today', rep: null, pay: 'Cash', msg: '' }, timer = null;
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
   function when(t) { var d = new Date(t); return isNaN(d) ? '' : d.toLocaleString('en-IN', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' }); }
   function ss(k, v) { try { if (v === undefined) return sessionStorage.getItem(k) || ''; if (v === null) sessionStorage.removeItem(k); else sessionStorage.setItem(k, v); } catch (e) {} return ''; }
@@ -103,6 +114,7 @@ main{padding:16px 0 60px}
     $('banner').innerHTML = st.status === 'Pending' ? '<div class="banner">Your application is under review. Our team will approve it soon. You can add products once approved, and orders start then.</div>' : '';
     if (st.f === 'prof') { if (!keepForm()) { $('list').innerHTML = profView(); fillProf(); } return; }
     if (st.f === 'prod') { if (!keepForm()) $('list').innerHTML = prodView(); return; }
+    if (st.f === 'sales') { if (!keepForm()) drawSales(); return; }
     var list = st.f === 'todo' ? todo : done;
     $('list').innerHTML = list.length ? list.map(job).join('') : '<div class="empty">' + (st.f === 'todo' ? 'No orders to pack right now.' : 'Nothing handed over in the last 2 days.') + '</div>';
   }
@@ -128,6 +140,7 @@ main{padding:16px 0 60px}
     return '<div class="prod" data-p="' + id + '"><div class="row"><b>' + esc(i.name) + '</b><span class="meta">' + esc(i.variant) + '</span></div>' +
       '<div class="g"><div><label>Your price (₹)</label><input type="number" min="0" step="0.5" inputmode="decimal" data-f="price" value="' + esc(i.price) + '"></div>' +
       '<div><label>Stock</label><input type="number" min="0" step="1" inputmode="numeric" data-f="stock" value="' + esc(i.stock) + '"></div></div>' +
+      '<label>Barcode</label><div class="btns" style="margin-bottom:8px"><input data-f="bc" value="' + esc(i.barcode || '') + '" placeholder="Scan or type" inputmode="numeric" style="flex:1;min-width:0"><button class="btn btn-ghost" data-gen="' + id + '" type="button">New code</button><button class="btn btn-ghost" data-label="' + id + '" type="button">Label</button></div>' +
       '<div class="btns"><label style="display:flex;gap:6px;align-items:center;font-size:.9rem"><input type="checkbox" data-f="avail"' + (i.available ? ' checked' : '') + '> Available</label><span class="sp" style="flex:1"></span>' +
       '<button class="btn btn-primary" data-save="' + id + '">Save</button><button class="lnk" data-del="' + id + '">Remove</button></div></div>';
   }
@@ -135,10 +148,68 @@ main{padding:16px 0 60px}
     if (st.status !== 'Approved') return '<div class="empty">Products open up once your store is approved.</div>';
     var have = {}; st.items.forEach(function (i) { have[i.id] = 1; });
     var cat = (VL.catalog || []).filter(function (c) { return c.kind === 'goods' && !have[c.id]; });
-    return '<div class="add"><h3>Add from our catalogue</h3><div class="btns"><select id="cat" style="flex:1;min-width:0"><option value="">Choose a product</option>' + cat.map(function (c) { return '<option value="' + esc(c.id) + '">' + esc(c.name + (c.variant && c.variant.length < 30 ? ' · ' + c.variant : '')) + '</option>'; }).join('') + '</select><button class="btn btn-ghost" id="addcat" type="button">Add</button></div></div>' +
+    return '<div class="add"><div class="btns"><button class="btn btn-ghost" id="printall" type="button">Print all barcode labels</button></div><p class="meta" style="margin:.4rem 0 0">Scan a manufacturer barcode into a product, or tap New code to make one. Then print and stick the label.</p></div><div class="add"><h3>Add from our catalogue</h3><div class="btns"><select id="cat" style="flex:1;min-width:0"><option value="">Choose a product</option>' + cat.map(function (c) { return '<option value="' + esc(c.id) + '">' + esc(c.name + (c.variant && c.variant.length < 30 ? ' · ' + c.variant : '')) + '</option>'; }).join('') + '</select><button class="btn btn-ghost" id="addcat" type="button">Add</button></div></div>' +
       '<div class="add"><h3>Add your own product</h3><input id="cn" placeholder="Product name" style="margin-bottom:8px"><input id="cv" placeholder="Size or pack (e.g. 1 kg)" style="margin-bottom:8px"><button class="btn btn-ghost" id="addown" type="button">Add product</button></div>' +
       (st.items.length ? st.items.map(prodRow).join('') : '<div class="empty">No products yet. Add your first one above, then set its price and stock.</div>');
   }
+  function itemBy(code) { code = String(code).trim(); return st.items.filter(function (x) { return x.barcode && x.barcode === code; })[0]; }
+  function addCart(id, n) {
+    var it = st.items.filter(function (x) { return x.id === id; })[0]; if (!it) return;
+    var q = (st.cart[id] || 0) + n; if (q <= 0) delete st.cart[id]; else st.cart[id] = q;
+    st.msg = q > it.stock && n > 0 ? 'Only ' + it.stock + ' of ' + it.name + ' in stock.' : ''; drawSales(true);
+  }
+  function cartTotal() { return Object.keys(st.cart).reduce(function (t, id) { var it = st.items.filter(function (x) { return x.id === id; })[0]; return t + (it ? it.price * st.cart[id] : 0); }, 0); }
+  function inr(n) { return '₹' + (Math.round(n * 100) / 100).toLocaleString('en-IN'); }
+  function drawSales(focus) {
+    if (st.status !== 'Approved') { $('list').innerHTML = '<div class="empty">Sales open up once your store is approved.</div>'; return; }
+    var s = st.rep && st.rep.summary || { offline: { count: 0, total: 0 }, online: { count: 0, total: 0 }, total: 0 }, ids = Object.keys(st.cart);
+    var cart = ids.map(function (id) { var it = st.items.filter(function (x) { return x.id === id; })[0]; if (!it) return ''; return '<div class="cl"><span><b>' + esc(it.name) + '</b> <span class="meta">' + esc(it.variant) + ' · ' + inr(it.price) + '</span></span><span class="q"><button data-dec="' + esc(id) + '">−</button><b>' + st.cart[id] + '</b><button data-inc="' + esc(id) + '">+</button></span></div>'; }).join('');
+    var sc = $('scan'), keepVal = sc ? sc.value : '';
+    $('list').innerHTML =
+      '<div class="add"><h3>Sales</h3><select id="range"><option value="today"' + (st.range === 'today' ? ' selected' : '') + '>Today</option><option value="week"' + (st.range === 'week' ? ' selected' : '') + '>Last 7 days</option><option value="month"' + (st.range === 'month' ? ' selected' : '') + '>Last 30 days</option></select>' +
+      '<div class="stats"><div class="stat"><b>' + inr(s.total) + '</b><span>Total</span></div><div class="stat"><b>' + inr(s.offline.total) + '</b><span>Counter · ' + s.offline.count + '</span></div><div class="stat"><b>' + inr(s.online.total) + '</b><span>Online · ' + s.online.count + '</span></div></div></div>' +
+      '<div class="add"><h3>New counter sale</h3><input id="scan" placeholder="Scan barcode, or type a product name" autocomplete="off" inputmode="search" style="width:100%;box-sizing:border-box;margin-bottom:8px" value="' + esc(keepVal) + '"><div id="sugg"></div>' +
+      (cart || '<p class="meta">Scan an item with your barcode gun (it types the code and presses Enter) or search by name.</p>') +
+      (ids.length ? '<div class="tot">Total ' + inr(cartTotal()) + '</div><div class="btns" style="margin-bottom:8px"><select id="pay"><option' + (st.pay === 'Cash' ? ' selected' : '') + '>Cash</option><option' + (st.pay === 'UPI' ? ' selected' : '') + '>UPI</option><option' + (st.pay === 'Card' ? ' selected' : '') + '>Card</option></select><input id="cust" placeholder="Customer name (optional)" style="flex:1;min-width:0"></div><button class="btn btn-primary btn-block" id="recsale">Record sale</button>' : '') +
+      '<p class="' + (st.msg && /^Sale/.test(st.msg) ? 'ok' : 'err') + '" id="salemsg">' + esc(st.msg) + '</p></div>' +
+      '<h3 style="margin:.8rem 0 .4rem">Recent sales</h3>' + ((st.rep && st.rep.sales || []).length ? st.rep.sales.map(function (x) {
+        return '<div class="job"><div class="row"><span><span class="id">' + esc(x.id) + '</span> <span class="chip2 ' + (x.channel === 'online' ? 'good' : '') + '">' + (x.channel === 'online' ? 'Online' : 'Counter') + '</span>' + (x.status === 'Void' ? ' <span class="chip2">Void</span>' : '') + '</span><span class="meta">' + when(x.at) + '</span></div>' +
+          '<ul>' + x.lines.map(function (l) { return '<li>' + esc(l.text) + '</li>'; }).join('') + '</ul><div class="row"><b' + (x.status === 'Void' ? ' style="text-decoration:line-through"' : '') + '>' + inr(x.total) + '</b><span class="meta">' + esc(x.payment || '') + (x.customer ? ' · ' + esc(x.customer) : '') + '</span>' + (x.channel === 'offline' && x.status === 'Active' ? '<button class="lnk" data-void="' + esc(x.id) + '">Void</button>' : '') + '</div></div>';
+      }).join('') : '<div class="empty">No sales in this period.</div>');
+    if (focus) { var n = $('scan'); if (n) { n.value = ''; n.focus(); } }
+  }
+  function loadSales() { return api({ action: 'sales', range: st.range }).then(function (r) { st.busy = false; if (r.ok) { st.rep = r; if (st.f === 'sales' && !keepForm()) drawSales(); } }); }
+  function recordSale(b) {
+    var lines = Object.keys(st.cart).map(function (id) { return { id: id, qty: st.cart[id] }; }); if (!lines.length) return;
+    st.pay = $('pay').value; b.disabled = true;
+    api({ action: 'sale', lines: lines, payment: st.pay, customer: $('cust').value.trim() }).then(function (r) {
+      st.busy = false;
+      if (r.ok) { st.cart = {}; st.msg = 'Sale recorded: ' + inr(r.total) + ' ✓'; load(); loadSales().then(function () { drawSales(true); }); }
+      else { st.msg = r.error === 'not enough stock' ? 'Not enough stock for ' + (r.item || 'an item') + '. Update the stock first.' : 'Could not record the sale. Try again.'; drawSales(true); }
+    });
+  }
+  function printLabels(items) {
+    var ok = items.filter(function (i) { return i.barcode; });
+    if (!ok.length) { alert('Add a barcode to the product first (tap New code).'); return; }
+    $('printarea').innerHTML = ok.map(function (i) { return '<div class="lb"><b>' + esc(i.name) + '</b><br>' + esc(i.variant) + (i.price ? ' · ' + inr(i.price) : '') + VLBarcode.svg(i.barcode, { scale: 2, height: 50 }) + '</div>'; }).join('');
+    window.print();
+  }
+  document.addEventListener('keydown', function (e) {
+    if (e.target && e.target.id === 'scan' && e.key === 'Enter') {
+      e.preventDefault(); var v = e.target.value.trim(); if (!v) return;
+      var it = itemBy(v);
+      if (!it) { var m = st.items.filter(function (x) { return (x.name + ' ' + x.variant).toLowerCase().indexOf(v.toLowerCase()) > -1; }); if (m.length === 1) it = m[0]; }
+      if (it) addCart(it.id, 1); else { st.msg = /^\d{6,}$/.test(v) ? 'No product has barcode ' + v + '. Add it under My products.' : 'No single product matches "' + v + '".'; var mm = $('salemsg'); if (mm) { mm.className = 'err'; mm.textContent = st.msg; } e.target.select(); }
+    }
+  });
+  document.addEventListener('input', function (e) {
+    if (e.target && e.target.id === 'scan') {
+      var v = e.target.value.trim().toLowerCase(), box = $('sugg'); if (!box) return;
+      var m = v.length < 2 || /^\d+$/.test(v) ? [] : st.items.filter(function (x) { return (x.name + ' ' + x.variant).toLowerCase().indexOf(v) > -1; }).slice(0, 6);
+      box.innerHTML = m.map(function (x) { return '<div class="cl"><span>' + esc(x.name) + ' <span class="meta">' + esc(x.variant) + ' · ' + inr(x.price) + ' · stock ' + x.stock + '</span></span><button class="btn btn-ghost" data-add="' + esc(x.id) + '" style="padding:.3em .9em">Add</button></div>'; }).join('');
+    }
+  });
+  document.addEventListener('change', function (e) { if (e.target && e.target.id === 'range') { st.range = e.target.value; loadSales(); } });
   function job(o) {
     return '<div class="job"><div class="row"><span><span class="id">#' + esc(o.id) + '</span> <span class="chip2 ' + (isTodo(o) ? '' : 'good') + '">' + esc(o.status) + '</span></span><span class="meta">' + when(o.at) + '</span></div>' +
       '<div class="meta">Delivery area: ' + esc(o.area) + (o.slot ? ' · ' + esc(o.slot) : '') + '</div>' +
@@ -147,7 +218,7 @@ main{padding:16px 0 60px}
   }
   document.addEventListener('click', function (e) {
     var b = e.target.closest('button'); if (!b) return;
-    if (b.hasAttribute('data-f')) { st.f = b.getAttribute('data-f'); render(); }
+    if (b.hasAttribute('data-f')) { st.f = b.getAttribute('data-f'); render(); if (st.f === 'sales') loadSales().then(function () { drawSales(true); }); }
     else if (b.id === 'saveprof') {
       var np = $('pp').value.replace(/\D/g, '').slice(-10), cats = Array.prototype.map.call(document.querySelectorAll('input[name=pcat]:checked'), function (x) { return x.value; });
       if ($('pn').value.trim().length < 2 || $('po').value.trim().length < 2 || np.length !== 10 || !$('pd').value.trim()) { $('profmsg').className = 'err'; $('profmsg').textContent = 'Please fill the store name, owner, a 10-digit phone and the address.'; return; }
@@ -176,7 +247,21 @@ main{padding:16px 0 60px}
       var row = b.closest('.prod'), id = b.getAttribute('data-save'), cur = st.items.filter(function (x) { return x.id === id; })[0]; if (!cur) return;
       var price = Number(row.querySelector('[data-f=price]').value), stock = Number(row.querySelector('[data-f=stock]').value);
       if (!(price >= 0) || !(stock >= 0) || Math.floor(stock) !== stock) return row.insertAdjacentHTML('beforeend', '<p class="err">Enter a valid price and a whole-number stock.</p>');
-      b.disabled = true; api({ action: 'item_save', item: { id: id, name: cur.name, variant: cur.variant, price: price, stock: stock, available: row.querySelector('[data-f=avail]').checked } }).then(function (r) { st.busy = false; b.disabled = false; if (!r.ok) row.insertAdjacentHTML('beforeend', '<p class="err">Could not save. Try again.</p>'); else b.textContent = 'Saved ✓'; load(); });
+      b.disabled = true; api({ action: 'item_save', item: { id: id, name: cur.name, variant: cur.variant, price: price, stock: stock, available: row.querySelector('[data-f=avail]').checked, barcode: row.querySelector('[data-f=bc]').value.trim() } }).then(function (r) { st.busy = false; b.disabled = false; if (!r.ok) row.insertAdjacentHTML('beforeend', '<p class="err">' + (r.error === 'barcode already used' ? 'That barcode is already on another product.' : r.error === 'invalid barcode' ? 'Barcode must be 4 to 24 letters or digits.' : 'Could not save. Try again.') + '</p>'); else b.textContent = 'Saved ✓'; load(); });
+    }
+    else if (b.hasAttribute('data-gen')) {
+      var gi = st.items.filter(function (x) { return x.id === b.getAttribute('data-gen'); })[0]; if (!gi) return; b.disabled = true;
+      api({ action: 'item_save', item: { id: gi.id, name: gi.name, variant: gi.variant, price: gi.price, stock: gi.stock, available: gi.available, barcode: '', generate: true } }).then(function (r) { st.busy = false; load(); });
+    }
+    else if (b.hasAttribute('data-label')) { printLabels(st.items.filter(function (x) { return x.id === b.getAttribute('data-label'); })); }
+    else if (b.id === 'printall') { printLabels(st.items); }
+    else if (b.hasAttribute('data-add')) { addCart(b.getAttribute('data-add'), 1); }
+    else if (b.hasAttribute('data-inc')) { addCart(b.getAttribute('data-inc'), 1); }
+    else if (b.hasAttribute('data-dec')) { addCart(b.getAttribute('data-dec'), -1); }
+    else if (b.id === 'recsale') { recordSale(b); }
+    else if (b.hasAttribute('data-void')) {
+      if (!b.dataset.sure) { b.dataset.sure = 1; b.textContent = 'Tap again to void'; return; }
+      api({ action: 'sale_void', id: b.getAttribute('data-void') }).then(function () { st.busy = false; loadSales(); load(); });
     }
     else if (b.hasAttribute('data-del')) { if (!b.dataset.sure) { b.dataset.sure = 1; b.textContent = 'Tap again to remove'; return; } api({ action: 'item_delete', id: b.getAttribute('data-del') }).then(function () { st.busy = false; load(); }); }
     else if (b.hasAttribute('data-ready')) {
