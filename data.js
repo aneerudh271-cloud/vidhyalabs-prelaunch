@@ -96,7 +96,7 @@ window.VL = (function () {
   ];
 
   const cats = {
-    goods: [{ k: 'all', l: 'All' }, { k: 'milk', l: 'Milk' }, { k: 'veg', l: 'Vegetables' }, { k: 'fruit', l: 'Fruits' }, { k: 'groceries', l: 'Groceries' }, { k: 'water', l: 'Water' }, { k: 'news', l: 'Newspapers' }],
+    goods: [{ k: 'all', l: 'All' }, { k: 'milk', l: 'Milk' }, { k: 'veg', l: 'Vegetables' }, { k: 'fruit', l: 'Fruits' }, { k: 'groceries', l: 'Groceries' }, { k: 'water', l: 'Water' }, { k: 'news', l: 'Newspapers' }, { k: 'local', l: 'Local shops' }],
     service: [{ k: 'all', l: 'All' }, { k: 'cleaning', l: 'Cleaning' }, { k: 'vehicle', l: 'Vehicle' }, { k: 'repair', l: 'Repairs' }]
   };
 

@@ -5,6 +5,7 @@ process.env.ADMIN_KEY = 'test-admin-key';
 const db = require('../lib/db');
 const api = require('../api/index.js');
 
+let sa0;
 (async () => {
   const pg = new PGlite();
   db.setQuery(async (t, p) => (await pg.query(t, p || [])).rows);
@@ -226,7 +227,7 @@ const api = require('../api/index.js');
 
   // barcodes
   {
-    const sa = await A('storeSave', { name: 'Barcode Store', owner: 'Ba', phone: '9890000002', area: 'Shahpura', address: 'Shop 4' });
+    const sa = sa0 = await A('storeSave', { name: 'Barcode Store', owner: 'Ba', phone: '9890000002', area: 'Shahpura', address: 'Shop 4' });
     const T = (action, p) => call(Object.assign({ type: 'store', phone: '9890000002', pin: sa.pin, action }, p || {}));
     const chk = b => { let t = 0; for (let i = 0; i < 12; i++) t += Number(b[i]) * (i % 2 ? 3 : 1); return String((10 - t % 10) % 10) === b[12]; };
     const a1 = await T('item_save', { item: { id: 'x1', name: 'Biscuits', variant: '100 g', price: 10, stock: 5 } });
@@ -239,6 +240,23 @@ const api = require('../api/index.js');
     assert.strictEqual((await T('item_save', { item: { id: 'x2', name: 'Soap', price: 30, stock: 5, barcode: 'a b!' } })).error, 'invalid barcode'); ok('bad barcode characters rejected');
     const g = await T('item_save', { item: { id: 'x1', name: 'Biscuits', variant: '100 g', price: 12, stock: 4, barcode: '', generate: true } }); assert(g.ok && chk(g.barcode) && g.barcode !== '8901063010116'); ok('barcode can be regenerated on request');
     const sc = await T('sale', { lines: [{ id: 'x1', qty: 1 }] }); assert(sc.ok); ok('sale still works with barcodes');
+  }
+
+  // shop products on the website
+  {
+    const cat = (await call({ type: 'shops' })).items;
+    const bis = cat.find(i => i.name === 'Biscuits' && i.shop);
+    assert(bis && bis.price === 12 && bis.stock >= 1 && bis.shopName === 'Barcode Store'); ok('website catalogue lists shop products at the shop price');
+    assert(!cat.some(i => i.name === 'Soap' && i.price === 0)); ok('unpriced items are not listed');
+    const cust = { name: 'Ravi', phone: '9811111111', area: 'MP Nagar', address: 'H 1' };
+    const mk = (id, lines) => ({ type: 'order', id, customer: cust, total: 24, lines });
+    const L = (q, price) => [{ text: '2 Biscuits', id: bis.id, qty: q, shop: bis.shop, price }];
+    assert.strictEqual((await call(mk('VLSHP1', L(2, 10)))).error, 'price changed'); ok('wrong price for a shop item is refused');
+    assert.strictEqual((await call(mk('VLSHP2', L(99, 12)))).error, 'out of stock'); ok('more than the shop has is refused');
+    assert((await call(mk('VLSHP3', L(2, 12)))).ok); ok('order at the shop price is accepted');
+    const mine = (await call({ type: 'store', phone: '9890000002', pin: sa0.pin, action: 'list' })).orders; assert(mine.some(o => o.id === 'VLSHP3')); ok('order is routed to the shop automatically');
+    const two = [{ text: 'a', id: bis.id, qty: 1, shop: bis.shop, price: 12 }, { text: 'b', id: 'zz', qty: 1, shop: 'OTHERSHOP', price: 1 }];
+    assert.strictEqual((await call(mk('VLSHP4', two))).error, 'one shop per order'); ok('one shop per order');
   }
 
   // no admin key configured

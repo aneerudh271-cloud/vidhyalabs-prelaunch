@@ -26,6 +26,17 @@
   }
   var messages = store.get('vl_msgs', []);
   var cart = store.get('vl_cart', []);
+  // products from partner shops are loaded live; hold their cart lines until the list arrives
+  var heldShop = cart.filter(function (l) { return String(l.id).indexOf('s~') === 0; });
+  cart = cart.filter(function (l) { return byId(l.id); });
+  function loadShops() {
+    return api({ type: 'shops' }).then(function (r) {
+      if (!r || !r.ok) return;
+      for (var i = catalog.length - 1; i >= 0; i--) if (catalog[i].shop) catalog.splice(i, 1);
+      r.items.forEach(function (x) { catalog.push({ id: 's~' + x.shop + '~' + x.id, sid: x.id, shop: x.shop, shopName: x.shopName, stock: x.stock, kind: 'goods', cat: 'local', name: x.name, variant: x.variant, price: x.price, emoji: '🏪' }); });
+      cart = cart.filter(function (l) { return String(l.id).indexOf('s~') !== 0 || byId(l.id); });
+    });
+  }
   var orders = store.get('vl_orders', []);
   var profile = store.get('vl_profile', {});
   var view = { shopCat: 'all', svcCat: 'all', q: '', just: null };
@@ -69,7 +80,7 @@
     return '<span class="price">' + inr(it.price) + (it.unit ? ' <em>' + esc(it.unit) + '</em>' : '') + '</span>';
   }
   function itemHTML(it) {
-    return '<div class="item"><div class="ico">' + icoHTML(it) + '</div><div class="meta"><b>' + esc(it.name) + '</b><small>' + esc(it.variant || '') + '</small>' + priceHTML(it) + '</div><div data-ctl="' + it.id + '">' + ctl(it.id) + '</div></div>';
+    return '<div class="item"><div class="ico">' + icoHTML(it) + '</div><div class="meta"><b>' + esc(it.name) + '</b><small>' + esc(it.variant || '') + (it.shopName ? (it.variant ? ' · ' : '') + 'Sold by ' + esc(it.shopName) : '') + '</small>' + priceHTML(it) + '</div><div data-ctl="' + it.id + '">' + ctl(it.id) + '</div></div>';
   }
   function catalogScreen(kind) {
     var key = kind === 'goods' ? 'shopCat' : 'svcCat', cats = VLd.cats[kind];
@@ -348,10 +359,21 @@
     if (!area) return toast('Please choose your area');
     if (!addr) return toast('Please enter your address');
     profile = { name: name, phone: phone, area: area, address: addr }; store.set('vl_profile', profile);
-    var t = cartTotals(), lines = cart.map(function (l) { return { text: lineText(l), id: l.id, qty: l.qty, plan: l.plan, note: l.note }; });
+    var t = cartTotals(), lines = cart.map(function (l) { var it = byId(l.id); return it && it.shop ? { text: lineText(l) + ' (' + it.shopName + ')', id: it.sid, qty: l.qty, plan: l.plan, note: l.note, shop: it.shop, price: it.price } : { text: lineText(l), id: l.id, qty: l.qty, plan: l.plan, note: l.note }; });
     if (milkLines().length && milkLines().every(function (l) { return l.plan === 'Monthly'; })) lines.push({ text: 'FREE lactometer testing kit (monthly milk subscription, first delivery)', id: 'kit-lactometer', qty: 1 });
     var order = { id: 'VL' + Date.now().toString(36).toUpperCase().slice(-6), at: new Date().toISOString(), total: t.total, unpriced: t.unpriced, lines: lines,
       customer: { name: name, phone: phone, area: area, address: addr }, payment: v('f-pay'), slot: v('f-slot'), when: v('f-when'), notes: v('f-notes') };
+    if (lines.some(function (l) { return l.shop; })) {            // shop products: the server checks stock and price, so wait for its answer
+      var btn = document.querySelector('[data-act="checkout"]'); if (btn) btn.disabled = true;
+      api(Object.assign({ type: 'order' }, order)).then(function (r) {
+        if (btn) btn.disabled = false;
+        if (r && r.ok) { order.sent = true; finishOrder(order); return; }
+        if (r && (r.error === 'out of stock' || r.error === 'price changed')) { toast(r.error === 'out of stock' ? 'Sorry, an item just ran out. Updated list loaded.' : 'A price changed. Please review your cart.'); loadShops().then(render); }
+        else if (r && r.error === 'one shop per order') toast('Please order from one shop at a time.');
+        else toast('Could not place the order. Check your connection and try again.');
+      });
+      return;
+    }
     order.sent = sendToTeam('order', order);
     finishOrder(order);
   }
@@ -410,6 +432,7 @@
   /* ---------- boot ---------- */
   if (!location.hash) location.hash = '#home';
   render();
+  loadShops().then(function () { heldShop.forEach(function (l) { if (byId(l.id)) cart.push(l); }); store.set('vl_cart', cart); render(); }); setInterval(loadShops, 300000);
   sync(); setInterval(sync, 45000); setInterval(updateCountdowns, 30000);
   var cb = document.getElementById('cartbar'); if (cb) cb.addEventListener('click', function () { location.hash = '#cart'; });
   if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) navigator.serviceWorker.register('sw.js').catch(function () {});
