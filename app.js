@@ -33,7 +33,7 @@
     return api({ type: 'shops' }).then(function (r) {
       if (!r || !r.ok) return;
       for (var i = catalog.length - 1; i >= 0; i--) if (catalog[i].shop) catalog.splice(i, 1);
-      r.items.forEach(function (x) { catalog.push({ id: 's~' + x.shop + '~' + x.id, sid: x.id, shop: x.shop, shopName: x.shopName, stock: x.stock, kind: 'goods', cat: 'local', name: x.name, variant: x.variant, price: x.price, emoji: '🏪' }); });
+      r.items.forEach(function (x) { catalog.push({ id: 's~' + x.shop + '~' + x.id, sid: x.id, shop: x.shop, shopName: x.shopName, stock: x.stock, kind: 'goods', cat: 'local', name: x.name, variant: x.variant, price: x.price, mrp: x.mrp, img: x.image || '', emoji: '🏪' }); });
       cart = cart.filter(function (l) { return String(l.id).indexOf('s~') !== 0 || byId(l.id); });
     });
   }
@@ -77,7 +77,7 @@
   }
   function priceHTML(it) {
     if (it.price == null) return '<span class="price q">Price confirmed by our team</span>';
-    return '<span class="price">' + inr(it.price) + (it.unit ? ' <em>' + esc(it.unit) + '</em>' : '') + '</span>';
+    return '<span class="price">' + (it.mrp > it.price ? '<s style="color:var(--muted);font-weight:500;font-size:.85em">' + inr(it.mrp) + '</s> ' : '') + inr(it.price) + (it.unit ? ' <em>' + esc(it.unit) + '</em>' : '') + '</span>';
   }
   function itemHTML(it) {
     return '<div class="item"><div class="ico">' + icoHTML(it) + '</div><div class="meta"><b>' + esc(it.name) + '</b><small>' + esc(it.variant || '') + (it.shopName ? (it.variant ? ' · ' : '') + 'Sold by ' + esc(it.shopName) : '') + '</small>' + priceHTML(it) + '</div><div data-ctl="' + it.id + '">' + ctl(it.id) + '</div></div>';

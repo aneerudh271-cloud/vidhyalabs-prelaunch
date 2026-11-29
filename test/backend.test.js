@@ -259,6 +259,18 @@ let sa0;
     assert.strictEqual((await call(mk('VLSHP4', two))).error, 'one shop per order'); ok('one shop per order');
   }
 
+  // mrp and photo
+  {
+    const T = (action, p) => call(Object.assign({ type: 'store', phone: '9890000002', pin: sa0.pin, action }, p || {}));
+    const jpg = 'data:image/jpeg;base64,/9j/4AAQSkZJRg==';
+    assert.strictEqual((await T('item_save', { item: { id: 'x2', name: 'Soap', price: 30, stock: 5, mrp: 20 } })).error, 'mrp below price'); ok('MRP below the selling price is refused');
+    assert((await T('item_save', { item: { id: 'x2', name: 'Soap', price: 30, stock: 5, mrp: 35, image: jpg } })).ok); ok('MRP and photo saved');
+    assert((await T('item_save', { item: { id: 'x2', name: 'Soap', price: 28, stock: 5 } })).ok);
+    const x2 = (await T('items')).items.find(i => i.id === 'x2'); assert(x2.mrp === 35 && x2.image === jpg && x2.price === 28); ok('MRP and photo kept when only price changes');
+    assert.strictEqual((await T('item_save', { item: { id: 'x2', name: 'Soap', price: 28, stock: 5, image: 'http://evil/x.png' } })).error, 'invalid image'); ok('only small JPEG photos accepted');
+    const pub = (await call({ type: 'shops' })).items.find(i => i.id === 'x2'); assert(pub && pub.mrp === 35 && pub.image === jpg); ok('website catalogue carries MRP and photo');
+  }
+
   // no admin key configured
   delete process.env.ADMIN_KEY;
   assert.strictEqual((await call({ type: 'admin', key: '', action: 'list' }, '3.3.3.3')).error, 'auth'); ok('no ADMIN_KEY set -> admin disabled');

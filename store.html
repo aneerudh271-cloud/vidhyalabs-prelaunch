@@ -45,7 +45,8 @@ main{padding:16px 0 60px}
 .btns .btn{padding:.5em 1.1em}
 .tabs{overflow-x:auto}.tabs button{white-space:nowrap;flex:1 0 auto;padding:.6em .9em}
 .stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:.6rem 0}
-.stat{background:var(--bg);border-radius:12px;padding:8px 10px}.stat b{display:block;font-size:1.1rem}.stat span{font-size:.75rem;color:var(--muted)}
+.stat{background:var(--bg);border-radius:12px;padding:8px 10px}.thumb{width:64px;height:64px;border-radius:12px;object-fit:cover;background:var(--bg);border:1px solid var(--line)}
+.stat b{display:block;font-size:1.1rem}.stat span{font-size:.75rem;color:var(--muted)}
 .cl{display:flex;gap:8px;align-items:center;justify-content:space-between;padding:6px 0;border-bottom:1px solid var(--line)}
 .cl .q{display:flex;gap:6px;align-items:center}.cl .q button{width:32px;height:32px;border-radius:50%;border:1.5px solid var(--line);background:#fff;font-weight:800;cursor:pointer}
 .tot{font-size:1.3rem;font-weight:800;margin:.6rem 0}
@@ -138,7 +139,9 @@ main{padding:16px 0 60px}
   function prodRow(i) {
     var id = esc(i.id);
     return '<div class="prod" data-p="' + id + '"><div class="row"><b>' + esc(i.name) + '</b><span class="meta">' + esc(i.variant) + '</span></div>' +
-      '<div class="g"><div><label>Your price (₹)</label><input type="number" min="0" step="0.5" inputmode="decimal" data-f="price" value="' + esc(i.price) + '"></div>' +
+      '<div class="btns" style="margin:.4rem 0"><img class="thumb" data-thumb alt=""' + (i.image ? ' src="' + esc(i.image) + '"' : ' style="visibility:hidden"') + '><label class="btn btn-ghost" style="margin:0;cursor:pointer">' + (i.image ? 'Change photo' : 'Add photo') + '<input type="file" accept="image/*" data-photo style="display:none"></label>' + (i.image ? '<button class="lnk" data-nophoto="' + id + '" type="button">Remove photo</button>' : '') + '</div>' +
+      '<div class="g"><div><label>MRP (₹)</label><input type="number" min="0" step="0.5" inputmode="decimal" data-f="mrp" value="' + esc(i.mrp || '') + '" placeholder="Printed price"></div><div></div></div>' +
+      '<div class="g"><div><label>Selling price (₹)</label><input type="number" min="0" step="0.5" inputmode="decimal" data-f="price" value="' + esc(i.price) + '"></div>' +
       '<div><label>Stock</label><input type="number" min="0" step="1" inputmode="numeric" data-f="stock" value="' + esc(i.stock) + '"></div></div>' +
       '<label>Barcode</label><div class="btns" style="margin-bottom:8px"><input data-f="bc" value="' + esc(i.barcode || '') + '" placeholder="Scan or type" inputmode="numeric" style="flex:1;min-width:0"><button class="btn btn-ghost" data-gen="' + id + '" type="button">New code</button><button class="btn btn-ghost" data-label="' + id + '" type="button">Label</button></div>' +
       '<div class="btns"><label style="display:flex;gap:6px;align-items:center;font-size:.9rem"><input type="checkbox" data-f="avail"' + (i.available ? ' checked' : '') + '> Available</label><span class="sp" style="flex:1"></span>' +
@@ -191,9 +194,24 @@ main{padding:16px 0 60px}
   function printLabels(items) {
     var ok = items.filter(function (i) { return i.barcode; });
     if (!ok.length) { alert('Add a barcode to the product first (tap New code).'); return; }
-    $('printarea').innerHTML = ok.map(function (i) { return '<div class="lb"><b>' + esc(i.name) + '</b><br>' + esc(i.variant) + (i.price ? ' · ' + inr(i.price) : '') + VLBarcode.svg(i.barcode, { scale: 2, height: 50 }) + '</div>'; }).join('');
+    $('printarea').innerHTML = ok.map(function (i) { return '<div class="lb">' + (i.image ? '<img src="' + esc(i.image) + '" alt="" style="height:16mm;width:auto;display:block;margin:0 auto 1mm">' : '') + '<b>' + esc(i.name) + '</b><br>' + esc(i.variant) + '<br>' + (i.mrp > i.price ? 'MRP <s>' + inr(i.mrp) + '</s> ' : i.mrp ? 'MRP ' + inr(i.mrp) + ' ' : '') + '<b style="font-size:11pt">' + inr(i.price) + '</b>' + VLBarcode.svg(i.barcode, { scale: 2, height: 50 }) + '</div>'; }).join('');
     window.print();
   }
+  document.addEventListener('change', function (e) {
+    var el = e.target; if (!el || !el.hasAttribute || !el.hasAttribute('data-photo') || !el.files[0]) return;
+    var row = el.closest('.prod'), fr = new FileReader();
+    fr.onload = function () {
+      var im = new Image();
+      im.onload = function () {
+        var s = 240 / Math.max(im.width, im.height, 240), c = document.createElement('canvas'); c.width = Math.round(im.width * s); c.height = Math.round(im.height * s);
+        var x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height); x.drawImage(im, 0, 0, c.width, c.height);
+        var url = c.toDataURL('image/jpeg', 0.72); row._img = url; var t = row.querySelector('[data-thumb]'); t.src = url; t.style.visibility = 'visible';
+        row.insertAdjacentHTML('beforeend', '<p class="meta" data-hint>Photo ready. Tap Save.</p>');
+      };
+      im.src = fr.result;
+    };
+    fr.readAsDataURL(el.files[0]);
+  });
   document.addEventListener('keydown', function (e) {
     if (e.target && e.target.id === 'scan' && e.key === 'Enter') {
       e.preventDefault(); var v = e.target.value.trim(); if (!v) return;
@@ -245,14 +263,16 @@ main{padding:16px 0 60px}
     }
     else if (b.hasAttribute('data-save')) {
       var row = b.closest('.prod'), id = b.getAttribute('data-save'), cur = st.items.filter(function (x) { return x.id === id; })[0]; if (!cur) return;
-      var price = Number(row.querySelector('[data-f=price]').value), stock = Number(row.querySelector('[data-f=stock]').value);
+      var price = Number(row.querySelector('[data-f=price]').value), stock = Number(row.querySelector('[data-f=stock]').value), mrp = Number(row.querySelector('[data-f=mrp]').value || 0);
+      if (mrp > 0 && mrp < price) return row.insertAdjacentHTML('beforeend', '<p class="err">Selling price cannot be above the MRP.</p>');
       if (!(price >= 0) || !(stock >= 0) || Math.floor(stock) !== stock) return row.insertAdjacentHTML('beforeend', '<p class="err">Enter a valid price and a whole-number stock.</p>');
-      b.disabled = true; api({ action: 'item_save', item: { id: id, name: cur.name, variant: cur.variant, price: price, stock: stock, available: row.querySelector('[data-f=avail]').checked, barcode: row.querySelector('[data-f=bc]').value.trim() } }).then(function (r) { st.busy = false; b.disabled = false; if (!r.ok) row.insertAdjacentHTML('beforeend', '<p class="err">' + (r.error === 'barcode already used' ? 'That barcode is already on another product.' : r.error === 'invalid barcode' ? 'Barcode must be 4 to 24 letters or digits.' : 'Could not save. Try again.') + '</p>'); else b.textContent = 'Saved ✓'; load(); });
+      b.disabled = true; api({ action: 'item_save', item: { id: id, name: cur.name, variant: cur.variant, price: price, stock: stock, available: row.querySelector('[data-f=avail]').checked, barcode: row.querySelector('[data-f=bc]').value.trim(), mrp: mrp, image: row._img } }).then(function (r) { st.busy = false; b.disabled = false; if (!r.ok) row.insertAdjacentHTML('beforeend', '<p class="err">' + (r.error === 'barcode already used' ? 'That barcode is already on another product.' : r.error === 'invalid barcode' ? 'Barcode must be 4 to 24 letters or digits.' : 'Could not save. Try again.') + '</p>'); else b.textContent = 'Saved ✓'; load(); });
     }
     else if (b.hasAttribute('data-gen')) {
       var gi = st.items.filter(function (x) { return x.id === b.getAttribute('data-gen'); })[0]; if (!gi) return; b.disabled = true;
       api({ action: 'item_save', item: { id: gi.id, name: gi.name, variant: gi.variant, price: gi.price, stock: gi.stock, available: gi.available, barcode: '', generate: true } }).then(function (r) { st.busy = false; load(); });
     }
+    else if (b.hasAttribute('data-nophoto')) { var nr = b.closest('.prod'); nr._img = ''; var ni = st.items.filter(function (x) { return x.id === b.getAttribute('data-nophoto'); })[0]; if (ni) ni.image = ''; nr.querySelector('[data-thumb]').style.visibility = 'hidden'; b.remove(); }
     else if (b.hasAttribute('data-label')) { printLabels(st.items.filter(function (x) { return x.id === b.getAttribute('data-label'); })); }
     else if (b.id === 'printall') { printLabels(st.items); }
     else if (b.hasAttribute('data-add')) { addCart(b.getAttribute('data-add'), 1); }
