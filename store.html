@@ -60,10 +60,52 @@ main{padding:16px 0 60px}
 #printarea{display:none}
 @media print{body>*{display:none!important}body>#printarea{display:block!important}#printarea .lb{display:inline-block;width:62mm;padding:2mm;border:.3mm dashed #999;margin:1mm;text-align:center;font:9pt sans-serif;page-break-inside:avoid;vertical-align:top}#printarea .lb svg{width:100%;height:auto}}
 .lnk{background:none;border:0;color:#b3261e;font:inherit;font-weight:700;cursor:pointer}
+
+/* ---- mobile refinement ---- */
+html{-webkit-text-size-adjust:100%}
+body{padding-bottom:calc(76px + env(safe-area-inset-bottom,0px));-webkit-tap-highlight-color:transparent}
+header{padding-top:env(safe-area-inset-top,0px)}
+.bar{gap:8px;padding:8px 0;flex-wrap:nowrap}
+.bar img{height:26px;flex:none}
+.bar .who{flex:1;min-width:0;font-weight:800;font-size:.95rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.bar .btn{padding:.4em .9em;min-height:36px;font-size:.85rem;flex:none}
+main{padding:12px 0 24px}
+input,select,textarea{font-size:16px!important;min-height:46px}
+input[type=checkbox],input[type=file]{min-height:0}
+.btn{min-height:46px}
+.tabs{position:fixed;left:0;right:0;bottom:0;z-index:30;margin:0;gap:0;overflow:visible;background:#fff;border-top:1px solid var(--line);padding:6px 6px calc(6px + env(safe-area-inset-bottom,0px));box-shadow:0 -4px 16px rgba(0,0,0,.05)}
+.tabs button{position:relative;flex:1;border:0;border-radius:12px;background:transparent;color:var(--muted);padding:6px 2px;font-size:.7rem;font-weight:700;line-height:1.2;display:flex;flex-direction:column;align-items:center;gap:2px;min-height:56px;white-space:normal}
+.tabs button i{font-style:normal;font-size:1.35rem;line-height:1}
+.tabs button.on{background:var(--leaf);color:var(--green-d);border:0}
+.tabs .n{position:absolute;top:2px;right:calc(50% - 26px);background:#b3261e;color:#fff;border-radius:99px;font-size:.62rem;min-width:17px;height:17px;line-height:17px;padding:0 4px}
+.tabs .n:empty,.tabs .n.z{display:none}
+.prod{padding:12px}
+.ph{display:flex;gap:10px;align-items:center}
+.pic{width:64px;height:64px;flex:none;border-radius:14px;border:1.5px dashed var(--line);background:var(--bg);display:flex;align-items:center;justify-content:center;cursor:pointer;overflow:hidden}
+.pic .thumb{width:100%;height:100%;border:0;border-radius:0}
+.ph0{font-size:.85rem;color:var(--muted)}
+.pn{flex:1;min-width:0;display:flex;flex-direction:column}
+.pn b{font-size:1rem;overflow-wrap:anywhere}
+.av{display:flex;gap:6px;align-items:center;font-size:.85rem;font-weight:700;flex:none;margin:0}
+.av input{width:22px;height:22px}
+.g3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:.6rem 0}
+.prod label{display:block;font-size:.72rem;margin-bottom:2px}
+.prod .av,.prod .pic{display:flex}
+.bcrow{display:flex;gap:6px}.bcrow input{flex:1;min-width:0}
+.sq{width:46px;padding:0!important;flex:none;font-size:1.1rem}
+details.add summary{font-weight:800;cursor:pointer;min-height:32px;display:flex;align-items:center;list-style:none}
+details.add summary::-webkit-details-marker{display:none}
+details.add[open] summary{margin-bottom:.6rem}
+.job{padding:14px}
+.stats{gap:6px}.stat b{font-size:1.02rem}
+.cl .q button{width:40px;height:40px;font-size:1.1rem}
+.tot{position:sticky;bottom:calc(76px + env(safe-area-inset-bottom,0px));background:#fff;padding:8px 0;margin:.4rem 0}
+.banner{position:sticky;top:48px;z-index:5}
+#cam .cb .btn{min-width:110px}
 </style>
 </head>
 <body>
-<header><div class="wrap"><div class="bar"><img src="images/logo-lockup.png" alt="VidhyaLabs"><b>Store</b><span class="sp"></span><a class="meta" href="index.html" style="margin-right:6px">Home</a><span class="meta" id="who"></span><button class="btn btn-primary hidden" id="inst" type="button" style="padding:.45em 1em">Install</button><button class="btn btn-ghost" id="out" type="button" style="padding:.45em 1em">Sign out</button></div></div></header>
+<header><div class="wrap"><div class="bar"><img src="images/logo-lockup.png" alt="VidhyaLabs"><span class="who" id="who"></span><button class="btn btn-primary hidden" id="inst" type="button">Install</button><button class="btn btn-ghost" id="out" type="button">Sign out</button></div></div></header>
 <main class="wrap">
   <div class="card login hidden" id="login">
     <h2 style="font-size:1.3rem">Store sign in</h2>
@@ -77,7 +119,7 @@ main{padding:16px 0 60px}
   </div>
   <div id="app" class="hidden">
     <div id="banner"></div>
-    <div class="tabs"><button data-f="todo" class="on">To pack <span id="n-todo"></span></button><button data-f="done">Handed over <span id="n-done"></span></button><button data-f="prod">My products <span id="n-prod"></span></button><button data-f="sales">Sales</button><button data-f="prof">Profile</button></div>
+    <nav class="tabs" aria-label="Sections"><button data-f="todo" class="on"><i>📦</i>To pack<span class="n" id="n-todo"></span></button><button data-f="done"><i>✅</i>Done<span class="n" id="n-done"></span></button><button data-f="prod"><i>🛍️</i>Products<span class="n" id="n-prod"></span></button><button data-f="sales"><i>💰</i>Sales</button><button data-f="prof"><i>👤</i>Profile</button></nav>
     <div id="list"></div>
   </div>
 </main>
@@ -116,9 +158,9 @@ main{padding:16px 0 60px}
   function isTodo(o) { return o.status === 'Placed' || o.status === 'Confirmed'; }
   function render() {
     var todo = st.orders.filter(isTodo), done = st.orders.filter(function (o) { return !isTodo(o); });
-    $('n-todo').textContent = '(' + todo.length + ')'; $('n-done').textContent = '(' + done.length + ')';
+    $('n-todo').textContent = todo.length || ''; $('n-done').textContent = '';
     document.querySelectorAll('.tabs button').forEach(function (b) { b.classList.toggle('on', b.getAttribute('data-f') === st.f); });
-    $('n-prod').textContent = st.status === 'Approved' ? '(' + st.items.length + ')' : '';
+    $('n-prod').textContent = '';
     $('banner').innerHTML = st.status === 'Pending' ? '<div class="banner">Your application is under review. Our team will approve it soon. You can add products once approved, and orders start then.</div>' : '';
     if (st.f === 'prof') { if (!keepForm()) { $('list').innerHTML = profView(); fillProf(); } return; }
     if (st.f === 'prod') { if (!keepForm()) $('list').innerHTML = prodView(); return; }
@@ -129,7 +171,7 @@ main{padding:16px 0 60px}
   var CATS = ['Milk & dairy', 'Vegetables', 'Fruits', 'Groceries', 'Newspapers', 'Drinking water', 'Stationery'];
   function profView() {
     return '<div class="add"><h3>Store details</h3><div id="pf"><p class="meta">Loading…</p></div></div>' +
-      '<div class="add"><h3>Change PIN</h3><input id="np" type="password" inputmode="numeric" maxlength="6" placeholder="New 6-digit PIN" autocomplete="new-password" style="margin-bottom:8px"><input id="np2" type="password" inputmode="numeric" maxlength="6" placeholder="Confirm new PIN" autocomplete="new-password" style="margin-bottom:8px"><button class="btn btn-ghost" id="chpin" type="button">Change PIN</button><p class="meta" id="pinmsg"></p></div>';
+      '<p class="meta" style="text-align:center"><a href="index.html">VidhyaLabs home</a> · <a href="get-app.html">Get the app</a></p><div class="add"><h3>Change PIN</h3><input id="np" type="password" inputmode="numeric" maxlength="6" placeholder="New 6-digit PIN" autocomplete="new-password" style="margin-bottom:8px"><input id="np2" type="password" inputmode="numeric" maxlength="6" placeholder="Confirm new PIN" autocomplete="new-password" style="margin-bottom:8px"><button class="btn btn-ghost" id="chpin" type="button">Change PIN</button><p class="meta" id="pinmsg"></p></div>';
   }
   function fillProf() {
     api({ action: 'profile' }).then(function (r) {
@@ -145,21 +187,21 @@ main{padding:16px 0 60px}
   function keepForm() { var a = document.activeElement; return !!(a && $('list').contains(a) && /INPUT|SELECT/.test(a.tagName)); }
   function prodRow(i) {
     var id = esc(i.id);
-    return '<div class="prod" data-p="' + id + '"><div class="row"><b>' + esc(i.name) + '</b><span class="meta">' + esc(i.variant) + '</span></div>' +
-      '<div class="btns" style="margin:.4rem 0"><img class="thumb" data-thumb alt=""' + (i.image ? ' src="' + esc(i.image) + '"' : ' style="visibility:hidden"') + '><label class="btn btn-ghost" style="margin:0;cursor:pointer">' + (i.image ? 'Change photo' : 'Add photo') + '<input type="file" accept="image/*" data-photo style="display:none"></label>' + (i.image ? '<button class="lnk" data-nophoto="' + id + '" type="button">Remove photo</button>' : '') + '</div>' +
-      '<div class="g"><div><label>MRP (₹)</label><input type="number" min="0" step="0.5" inputmode="decimal" data-f="mrp" value="' + esc(i.mrp || '') + '" placeholder="Printed price"></div><div></div></div>' +
-      '<div class="g"><div><label>Selling price (₹)</label><input type="number" min="0" step="0.5" inputmode="decimal" data-f="price" value="' + esc(i.price) + '"></div>' +
+    return '<div class="prod" data-p="' + id + '"><div class="ph"><label class="pic">' + (i.image ? '<img class="thumb" data-thumb alt="" src="' + esc(i.image) + '">' : '<img class="thumb" data-thumb alt="" style="display:none"><span class="ph0">＋📷</span>') + '<input type="file" accept="image/*" data-photo hidden></label>' +
+      '<div class="pn"><b>' + esc(i.name) + '</b><span class="meta">' + esc(i.variant) + '</span>' + (i.image ? '<button class="lnk" data-nophoto="' + id + '" type="button" style="text-align:left;padding:0;font-size:.8rem">Remove photo</button>' : '') + '</div>' +
+      '<label class="av"><input type="checkbox" data-f="avail"' + (i.available ? ' checked' : '') + '> Live</label></div>' +
+      '<div class="g3"><div><label>MRP ₹</label><input type="number" min="0" step="0.5" inputmode="decimal" data-f="mrp" value="' + esc(i.mrp || '') + '" placeholder="—"></div>' +
+      '<div><label>Price ₹</label><input type="number" min="0" step="0.5" inputmode="decimal" data-f="price" value="' + esc(i.price) + '"></div>' +
       '<div><label>Stock</label><input type="number" min="0" step="1" inputmode="numeric" data-f="stock" value="' + esc(i.stock) + '"></div></div>' +
-      '<label>Barcode</label><div class="btns" style="margin-bottom:8px"><input data-f="bc" value="' + esc(i.barcode || '') + '" placeholder="Scan or type" inputmode="numeric" style="flex:1;min-width:0"><button class="btn btn-ghost" data-cam="field" type="button">📷</button><button class="btn btn-ghost" data-gen="' + id + '" type="button">New code</button><button class="btn btn-ghost" data-label="' + id + '" type="button">Label</button></div>' +
-      '<div class="btns"><label style="display:flex;gap:6px;align-items:center;font-size:.9rem"><input type="checkbox" data-f="avail"' + (i.available ? ' checked' : '') + '> Available</label><span class="sp" style="flex:1"></span>' +
-      '<button class="btn btn-primary" data-save="' + id + '">Save</button><button class="lnk" data-del="' + id + '">Remove</button></div></div>';
+      '<label>Barcode</label><div class="bcrow"><input data-f="bc" value="' + esc(i.barcode || '') + '" placeholder="Scan or type" inputmode="numeric"><button class="btn btn-ghost sq" data-cam="field" type="button" aria-label="Scan with camera">📷</button><button class="btn btn-ghost sq" data-gen="' + id + '" type="button" aria-label="New code">🔄</button><button class="btn btn-ghost sq" data-label="' + id + '" type="button" aria-label="Print label">🏷️</button></div>' +
+      '<div class="btns" style="margin-top:10px"><button class="btn btn-primary" data-save="' + id + '" style="flex:1">Save</button><button class="lnk" data-del="' + id + '">Remove</button></div></div>';
   }
   function prodView() {
     if (st.status !== 'Approved') return '<div class="empty">Products open up once your store is approved.</div>';
     var have = {}; st.items.forEach(function (i) { have[i.id] = 1; });
     var cat = (VL.catalog || []).filter(function (c) { return c.kind === 'goods' && !have[c.id]; });
-    return '<div class="add"><div class="btns"><button class="btn btn-ghost" id="printall" type="button">Print all barcode labels</button></div><p class="meta" style="margin:.4rem 0 0">Scan a manufacturer barcode into a product, or tap New code to make one. Then print and stick the label.</p></div><div class="add"><h3>Add from our catalogue</h3><div class="btns"><select id="cat" style="flex:1;min-width:0"><option value="">Choose a product</option>' + cat.map(function (c) { return '<option value="' + esc(c.id) + '">' + esc(c.name + (c.variant && c.variant.length < 30 ? ' · ' + c.variant : '')) + '</option>'; }).join('') + '</select><button class="btn btn-ghost" id="addcat" type="button">Add</button></div></div>' +
-      '<div class="add"><h3>Add your own product</h3><input id="cn" placeholder="Product name" style="margin-bottom:8px"><input id="cv" placeholder="Size or pack (e.g. 1 kg)" style="margin-bottom:8px"><button class="btn btn-ghost" id="addown" type="button">Add product</button></div>' +
+    return '<div class="btns" style="margin-bottom:10px"><button class="btn btn-ghost" id="printall" type="button" style="flex:1">🏷️ Print all labels</button></div><details class="add"><summary>＋ Add a product</summary><h3>From our catalogue</h3><div class="btns"><select id="cat" style="flex:1;min-width:0"><option value="">Choose a product</option>' + cat.map(function (c) { return '<option value="' + esc(c.id) + '">' + esc(c.name + (c.variant && c.variant.length < 30 ? ' · ' + c.variant : '')) + '</option>'; }).join('') + '</select><button class="btn btn-ghost" id="addcat" type="button">Add</button></div></div>' +
+      '<h3 style="margin-top:14px">Or add your own</h3><input id="cn" placeholder="Product name" style="margin-bottom:8px"><input id="cv" placeholder="Size or pack (e.g. 1 kg)" style="margin-bottom:8px"><button class="btn btn-ghost" id="addown" type="button">Add product</button></details>' +
       (st.items.length ? st.items.map(prodRow).join('') : '<div class="empty">No products yet. Add your first one above, then set its price and stock.</div>');
   }
   /* camera barcode scanner (Chrome on Android has BarcodeDetector built in) */
@@ -201,7 +243,7 @@ main{padding:16px 0 60px}
     $('list').innerHTML =
       '<div class="add"><h3>Sales</h3><select id="range"><option value="today"' + (st.range === 'today' ? ' selected' : '') + '>Today</option><option value="week"' + (st.range === 'week' ? ' selected' : '') + '>Last 7 days</option><option value="month"' + (st.range === 'month' ? ' selected' : '') + '>Last 30 days</option></select>' +
       '<div class="stats"><div class="stat"><b>' + inr(s.total) + '</b><span>Total</span></div><div class="stat"><b>' + inr(s.offline.total) + '</b><span>Counter · ' + s.offline.count + '</span></div><div class="stat"><b>' + inr(s.online.total) + '</b><span>Online · ' + s.online.count + '</span></div></div></div>' +
-      '<div class="add"><h3>New counter sale</h3><div class="btns" style="margin-bottom:8px"><input id="scan" placeholder="Scan barcode, or type a product name" autocomplete="off" inputmode="search" style="flex:1;min-width:0" value="' + esc(keepVal) + '"><button class="btn btn-ghost" data-cam="sale" type="button">📷 Scan</button></div><div id="sugg"></div>' +
+      '<div class="add"><h3>New counter sale</h3><div class="btns" style="margin-bottom:8px"><input id="scan" placeholder="Scan or search item" autocomplete="off" inputmode="search" style="flex:1;min-width:0" value="' + esc(keepVal) + '"><button class="btn btn-ghost" data-cam="sale" type="button">📷 Scan</button></div><div id="sugg"></div>' +
       (cart || '<p class="meta">Scan an item with your barcode gun (it types the code and presses Enter) or search by name.</p>') +
       (ids.length ? '<div class="tot">Total ' + inr(cartTotal()) + '</div><div class="btns" style="margin-bottom:8px"><select id="pay"><option' + (st.pay === 'Cash' ? ' selected' : '') + '>Cash</option><option' + (st.pay === 'UPI' ? ' selected' : '') + '>UPI</option><option' + (st.pay === 'Card' ? ' selected' : '') + '>Card</option></select><input id="cust" placeholder="Customer name (optional)" style="flex:1;min-width:0"></div><button class="btn btn-primary btn-block" id="recsale">Record sale</button>' : '') +
       '<p class="' + (st.msg && /^Sale/.test(st.msg) ? 'ok' : 'err') + '" id="salemsg">' + esc(st.msg) + '</p></div>' +
@@ -235,7 +277,7 @@ main{padding:16px 0 60px}
       im.onload = function () {
         var s = 240 / Math.max(im.width, im.height, 240), c = document.createElement('canvas'); c.width = Math.round(im.width * s); c.height = Math.round(im.height * s);
         var x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height); x.drawImage(im, 0, 0, c.width, c.height);
-        var url = c.toDataURL('image/jpeg', 0.72); row._img = url; var t = row.querySelector('[data-thumb]'); t.src = url; t.style.visibility = 'visible';
+        var url = c.toDataURL('image/jpeg', 0.72); row._img = url; var t = row.querySelector('[data-thumb]'); t.src = url; t.style.display = 'block'; var z = row.querySelector('.ph0'); if (z) z.style.display = 'none';
         row.insertAdjacentHTML('beforeend', '<p class="meta" data-hint>Photo ready. Tap Save.</p>');
       };
       im.src = fr.result;
@@ -302,9 +344,9 @@ main{padding:16px 0 60px}
       var gi = st.items.filter(function (x) { return x.id === b.getAttribute('data-gen'); })[0]; if (!gi) return; b.disabled = true;
       api({ action: 'item_save', item: { id: gi.id, name: gi.name, variant: gi.variant, price: gi.price, stock: gi.stock, available: gi.available, barcode: '', generate: true } }).then(function (r) { st.busy = false; load(); });
     }
-    else if (b.hasAttribute('data-cam')) { openCam(b.getAttribute('data-cam') === 'sale' ? 'sale' : b.closest('.btns').querySelector('[data-f=bc]')); }
+    else if (b.hasAttribute('data-cam')) { openCam(b.getAttribute('data-cam') === 'sale' ? 'sale' : b.closest('.bcrow').querySelector('[data-f=bc]')); }
     else if (b.id === 'camx') { closeCam(); }
-    else if (b.hasAttribute('data-nophoto')) { var nr = b.closest('.prod'); nr._img = ''; var ni = st.items.filter(function (x) { return x.id === b.getAttribute('data-nophoto'); })[0]; if (ni) ni.image = ''; nr.querySelector('[data-thumb]').style.visibility = 'hidden'; b.remove(); }
+    else if (b.hasAttribute('data-nophoto')) { var nr = b.closest('.prod'); nr._img = ''; var ni = st.items.filter(function (x) { return x.id === b.getAttribute('data-nophoto'); })[0]; if (ni) ni.image = ''; nr.querySelector('[data-thumb]').style.display = 'none'; b.remove(); }
     else if (b.hasAttribute('data-label')) { printLabels(st.items.filter(function (x) { return x.id === b.getAttribute('data-label'); })); }
     else if (b.id === 'printall') { printLabels(st.items); }
     else if (b.hasAttribute('data-add')) { addCart(b.getAttribute('data-add'), 1); }
