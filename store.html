@@ -119,7 +119,7 @@ main{padding:16px 0 60px}
     var list = st.f === 'todo' ? todo : done;
     $('list').innerHTML = list.length ? list.map(job).join('') : '<div class="empty">' + (st.f === 'todo' ? 'No orders to pack right now.' : 'Nothing handed over in the last 2 days.') + '</div>';
   }
-  var CATS = ['Milk & dairy', 'Vegetables', 'Fruits', 'Groceries', 'Newspapers', 'Drinking water'];
+  var CATS = ['Milk & dairy', 'Vegetables', 'Fruits', 'Groceries', 'Newspapers', 'Drinking water', 'Stationery'];
   function profView() {
     return '<div class="add"><h3>Store details</h3><div id="pf"><p class="meta">Loading…</p></div></div>' +
       '<div class="add"><h3>Change PIN</h3><input id="np" type="password" inputmode="numeric" maxlength="6" placeholder="New 6-digit PIN" autocomplete="new-password" style="margin-bottom:8px"><input id="np2" type="password" inputmode="numeric" maxlength="6" placeholder="Confirm new PIN" autocomplete="new-password" style="margin-bottom:8px"><button class="btn btn-ghost" id="chpin" type="button">Change PIN</button><p class="meta" id="pinmsg"></p></div>';
