@@ -1,6 +1,6 @@
 /* Network-first service worker: always fresh when online, works offline from cache. */
-var V = 'vl-v5';
-var ASSETS = ['./', 'index.html', 'app.html', 'app.js', 'data.js', 'styles.css', 'legal.html', 'manifest.webmanifest',
+var V = 'vl-v6';
+var ASSETS = ['./', 'index.html', 'app.html', 'app.js', 'data.js', 'styles.css', 'legal.html', 'manifest.webmanifest', 'store.html', 'store.webmanifest', 'barcode.js',
   'images/logo-lockup.png', 'images/milk-bottles.jpg', 'images/cleaning.jpg', 'images/carwash.jpg', 'images/repairs.jpg', 'images/bottle-boiled-500.jpg', 'images/bottle-boiled-1l.jpg', 'images/bottle-nonboiled-500.jpg', 'images/bottle-nonboiled-1l.jpg', 'images/svc-electrician.jpg', 'images/svc-plumbing.jpg', 'images/svc-appliance.jpg',
   'icons/icon-192.png', 'icons/icon-512.png', 'icons/icon-maskable-512.png', 'icons/apple-touch-icon.png', 'icons/favicon.png'];
 
@@ -22,7 +22,7 @@ self.addEventListener('fetch', function (e) {
       caches.open(V).then(function (c) { c.put(req, copy); });
       return res;
     }).catch(function () {
-      return caches.match(req).then(function (m) { return m || caches.match('app.html'); });
+      return caches.match(req, { ignoreSearch: true }).then(function (m) { return m || caches.match(u.pathname.indexOf('store') > -1 ? 'store.html' : 'app.html'); });
     })
   );
 });
