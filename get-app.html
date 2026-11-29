@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Get the VidhyaLabs app</title>
+<meta name="description" content="Install the VidhyaLabs customer app or the VL Store app on your Android phone. No Play Store needed.">
+<link rel="icon" href="icons/favicon.png">
+<link rel="stylesheet" href="styles.css">
+<style>
+body{background:var(--bg)}.wrap{max-width:560px}main{padding:24px 0 60px}
+.ap{background:#fff;border:1px solid var(--line);border-radius:18px;padding:18px;margin-bottom:14px}
+.ap h2{margin:0 0 .3rem;font-size:1.2rem}.ap ol{padding-left:1.2rem;margin:.6rem 0}.ap li{margin-bottom:.3rem}
+.btns{display:flex;gap:8px;flex-wrap:wrap;margin-top:.6rem}.hidden{display:none!important}
+</style>
+</head>
+<body>
+<main class="wrap">
+  <img src="images/logo-lockup.png" alt="VidhyaLabs" style="height:38px;margin-bottom:14px">
+  <h1 style="font-size:1.5rem;margin:0 0 .4rem">Get the app on your phone</h1>
+  <p class="muted">Free. No Play Store needed. Works on Android with Chrome.</p>
+
+  <div class="ap"><h2>VidhyaLabs for customers</h2>
+    <p class="muted" style="margin:0">Order milk, groceries, water, newspapers and home services in Bhopal.</p>
+    <div class="btns"><a class="btn btn-primary" href="app.html">Open the app</a><button class="btn btn-ghost hidden" id="i-app" type="button">Install on this phone</button><a class="btn btn-ghost hidden" id="a-app" href="downloads/vidhyalabs.apk" download>Download APK</a></div>
+  </div>
+
+  <div class="ap"><h2>VL Store for shopkeepers</h2>
+    <p class="muted" style="margin:0">Products, stock, orders, counter sales and barcode scanning (camera or barcode gun).</p>
+    <div class="btns"><a class="btn btn-primary" href="store.html">Open VL Store</a><a class="btn btn-ghost hidden" id="a-store" href="downloads/vidhyalabs-store.apk" download>Download APK</a></div>
+  </div>
+
+  <div class="ap"><h2>How to install</h2>
+    <ol><li>Open this page in <b>Chrome</b> on your Android phone.</li>
+      <li>Open the app above, then tap Chrome's menu ⋮ and choose <b>Install app</b> (or <b>Add to Home screen</b>).</li>
+      <li>The app icon appears on your home screen and opens full screen.</li></ol>
+    <p class="muted" style="margin:0">If you downloaded an APK: open it, and allow "Install unknown apps" for your browser when your phone asks.</p>
+  </div>
+</main>
+<script>
+(function () {
+  ['a-app:downloads/vidhyalabs.apk', 'a-store:downloads/vidhyalabs-store.apk'].forEach(function (x) {
+    var p = x.split(':'); fetch(p[1], { method: 'HEAD' }).then(function (r) { var ct = r.headers.get('content-type') || ''; if (r.ok && ct.indexOf('html') < 0) document.getElementById(p[0]).classList.remove('hidden'); }).catch(function () {});
+  });
+  var d; window.addEventListener('beforeinstallprompt', function (e) { e.preventDefault(); d = e; document.getElementById('i-app').classList.remove('hidden'); });
+  document.getElementById('i-app').addEventListener('click', function () { if (d) d.prompt(); });
+})();
+</script>
+</body>
+</html>
